@@ -13,7 +13,8 @@ if [ -z "$ISA" ]; then
 fi
 
 # Just get the files we need
-git clone https://github.com/gem5/gem5.git --depth=1 --filter=blob:none --no-checkout --sparse --single-branch --branch=stable
+#pointing to develop for now due to needing the updated scons script change to build the gem5-bridge (m5) binary and library
+git clone https://github.com/gem5/gem5.git --depth=1 --filter=blob:none --no-checkout --sparse --single-branch --branch=develop
 pushd gem5
 # Checkout just the files we need
 git sparse-checkout add util/m5
@@ -50,7 +51,16 @@ chmod u+s /usr/local/bin/gem5-bridge
 
 #create a symbolic link to the gem5 binary for backward compatibility
 ln -s /usr/local/bin/gem5-bridge /usr/local/bin/m5
+# Symlink into /usr/bin so gem5-bridge is available before PATH is fully set up (e.g. in early init)
+ln -s /usr/local/bin/gem5-bridge /usr/bin/gem5-bridge
 
 # delete the git repo for gem5
 rm -rf gem5
+
+# The steps above don't stop on errors, so make sure the build fails instead
+# of producing an image without gem5-bridge.
+if [ ! -x /usr/local/bin/gem5-bridge ] || [ ! -f /usr/local/lib/libm5.a ]; then
+    echo "Error: gem5-bridge (m5) or libm5 was not installed."
+    exit 1
+fi
 echo "Done building and installing gem5-bridge (m5) and libm5."
