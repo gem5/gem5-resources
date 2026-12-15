@@ -47,10 +47,8 @@ locals {
       iso_checksum        = "sha256:bdbbf1314d40a530529067449b50e1fd8b263435549662eb0c08b65112a8c9c7"
       output_dir          = "disk-image-gapbs-ubuntu-26-04"
       # The build grows the root partition to fill the disk. The 26.04 base
-      # image is fuller than 24.04, so this needs more room; it leaves about
-      # 390 MB free after the build (the LiveJournal step briefly needs ~260 MB
-      # more).
-      disk_size           = "6800"
+      # image is fuller than 24.04, so this needs more room.
+      disk_size           = "7300"
       netplan_restore_cmd = "mv /etc/netplan/00-installer-config.yaml.bak /etc/netplan/00-installer-config.yaml"
     }
   }

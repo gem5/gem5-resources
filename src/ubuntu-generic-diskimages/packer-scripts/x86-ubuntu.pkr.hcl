@@ -45,7 +45,7 @@ locals {
     }
     "26.04" = {
       iso_url       = "https://releases.ubuntu.com/resolute/ubuntu-26.04.1-live-server-amd64.iso"
-      iso_checksum  = "sha256:dec49008a71f6098d0bcfc822021f4d042d5f2db279e4d75bdd981304f1ca5d9"
+      iso_checksum  = "sha256:cc8a95cde20f6ced61a322420de00f10cc3c90ced545daa46cb9c1a117f1d927"
       output_dir    = "x86-disk-image-26-04"
     }
   }
