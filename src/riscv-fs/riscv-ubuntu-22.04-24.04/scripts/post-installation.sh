@@ -56,7 +56,7 @@ rm /etc/update-motd.d/*
 echo "Building and installing gem5-bridge (m5) and libm5"
 
 # Just get the files we need
-git clone https://github.com/gem5/gem5.git --depth=1 --filter=blob:none --no-checkout --sparse --single-branch --branch=stable
+git clone https://github.com/gem5/gem5.git --depth=1 --filter=blob:none --no-checkout --sparse --single-branch --branch=v26.0.0.0
 pushd gem5
 # Checkout just the files we need
 git sparse-checkout add util/m5
@@ -92,18 +92,7 @@ echo "Done building and installing gem5-bridge (m5) and libm5"
 # Disable network by default
 echo "Disabling network by default"
 echo "See README.md for instructions on how to enable network"
-
-# The netplan config file name depends on the Ubuntu version.
-if [ "${UBUNTU_VERSION}" = "22.04" ]; then
-    mv /etc/netplan/00-installer-config.yaml /etc/netplan/00-installer-config.yaml.bak
-elif [ "${UBUNTU_VERSION}" = "24.04" ]; then
-    mv /etc/netplan/50-cloud-init.yaml /etc/netplan/50-cloud-init.yaml.bak
-elif [ "${UBUNTU_VERSION}" = "26.04" ]; then
-    mv /etc/netplan/50-cloud-init.yaml /etc/netplan/50-cloud-init.yaml.bak
-else
-    echo "Error: Unsupported UBUNTU_VERSION '${UBUNTU_VERSION}'."
-    exit 1
-fi
+mv /etc/netplan/50-cloud-init.yaml /etc/netplan/50-cloud-init.yaml.bak
 
 # Disable systemd service that waits for network to be online
 systemctl disable systemd-networkd-wait-online.service
@@ -115,31 +104,34 @@ echo "Disabling cloud-init services"
 systemctl disable cloud-init.target
 systemctl mask cloud-init.target
 
-# The riscv image starts from Ubuntu's preinstalled server image, which keeps
-# services that the x86/arm minimal installs don't have or disable (see
-# ubuntu-generic-diskimages/scripts/disable-systemd-services-arm.sh). They
-# are not needed in gem5 and slow the simulated boot down a lot. Not every
-# unit exists in every Ubuntu version, so ignore the ones that are missing.
-echo "Disabling systemd services not needed in gem5"
-for unit in \
-    multipathd.service multipathd.socket \
-    snapd.service snapd.socket snapd.seeded.service snapd.apparmor.service \
-    lxd-installer.socket \
-    apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service \
-    fstrim.timer \
-    accounts-daemon.service \
-    lvm2-monitor.service \
-    apparmor.service \
-    udisks2.service \
-    chrony.service systemd-timesyncd.service \
-    rsyslog.service \
-    networkd-dispatcher.service; do
-    systemctl disable "$unit" || true
-done
-for unit in ModemManager.service \
-    plymouth-start.service plymouth-quit.service plymouth-read-write.service; do
-    systemctl mask "$unit" || true
-done
-systemctl set-default multi-user.target
+if [ "${UBUNTU_VERSION}" = "26.04" ]; then
+    # The riscv image starts from Ubuntu's preinstalled server image, which keeps
+    # services that the x86/arm minimal installs don't have or disable (see
+    # ubuntu-generic-diskimages/scripts/disable-systemd-services-arm.sh). They
+    # are not needed in gem5 and slow the simulated boot down a lot. Not every
+    # unit exists in every Ubuntu version, so ignore the ones that are missing.
+    # Only done for 26.04 so the existing 22.04/24.04 images stay the same.
+    echo "Disabling systemd services not needed in gem5"
+    for unit in \
+        multipathd.service multipathd.socket \
+        snapd.service snapd.socket snapd.seeded.service snapd.apparmor.service \
+        lxd-installer.socket \
+        apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service \
+        fstrim.timer \
+        accounts-daemon.service \
+        lvm2-monitor.service \
+        apparmor.service \
+        udisks2.service \
+        chrony.service systemd-timesyncd.service \
+        rsyslog.service \
+        networkd-dispatcher.service; do
+        systemctl disable "$unit" || true
+    done
+    for unit in ModemManager.service \
+        plymouth-start.service plymouth-quit.service plymouth-read-write.service; do
+        systemctl mask "$unit" || true
+    done
+    systemctl set-default multi-user.target
+fi
 
 echo "Post Installation Done"

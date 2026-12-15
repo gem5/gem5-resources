@@ -28,7 +28,14 @@ ENV CROSS_COMPILE=riscv64-linux-gnu-
 RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources && apt update
 
 WORKDIR /workspace
-RUN apt source linux-image-unsigned-7.0.0-14-generic && \
+# Pin the exact Ubuntu kernel source so the build is reproducible. Asking for
+# a binary package name (linux-image-unsigned-...) makes apt pick the `linux`
+# source package at its newest version, which changes with every Ubuntu
+# kernel update. 7.0.0-48.48 is kernel 7.0.14, which the riscv-linux-7.0.14
+# kernel and kernel_version in riscv-ubuntu.pkr.hcl expect. Once Ubuntu
+# publishes a newer kernel this version leaves resolute-updates and this step
+# fails; then pick the new version and check the kernel version still matches.
+RUN apt source linux=7.0.0-48.48 && \
     mv linux-*/ linux-src
 
 RUN cd /workspace/linux-src && \

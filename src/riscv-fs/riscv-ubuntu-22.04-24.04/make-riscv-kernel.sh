@@ -14,6 +14,9 @@ if [ "$1" == "26.04" ]; then
 elif [ "$1" == "24.04" ]; then
     DOCKERFILE="./24.04-dockerfile/Dockerfile"
     OUTPUT="my-riscv-6.8.12-kernel"
+elif [ "$1" == "22.04" ]; then
+    DOCKERFILE="./22.04-dockerfile/Dockerfile"
+    OUTPUT="my-riscv-5.15.167-kernel"
 else
     echo "Invalid version: $1"
     echo "Supported versions: 26.04, 24.04, 22.04"

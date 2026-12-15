@@ -5,9 +5,11 @@
 
 # install build-essential (gcc and g++ included) and gfortran
 
-if [ "$(uname -m)" = "riscv64" ]; then
+if [ "$(uname -m)" = "riscv64" ] && [ "${UBUNTU_VERSION}" = "26.04" ]; then
     # The riscv root filesystem (partition 1) sits at the end of the disk, so
-    # grow it to use any space added by the packer disk_size setting.
+    # grow it to use any space added by the packer disk_size setting. Only
+    # done for 26.04 so the existing 24.04 image stays the same.
+    apt-get update
     apt-get install -y cloud-guest-utils
     growpart /dev/vda 1
     resize2fs /dev/vda1
@@ -15,6 +17,9 @@ fi
 
 #Compile NPB
 
+# The base image's package lists can be out of date (the 24.04 base is
+# from 2025), so refresh them first or the install 404s.
+apt-get update
 apt-get install -y gfortran
 
 cd /home/gem5/NPB3.4-OMP/

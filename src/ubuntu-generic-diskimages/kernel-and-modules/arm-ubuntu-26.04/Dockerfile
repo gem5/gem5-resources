@@ -33,7 +33,7 @@ RUN apt update && apt install -y \
 
 # RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources
 RUN apt update
-RUN mkdir /workspace 
+RUN mkdir /workspace
 # RUN cd /workspace && apt source linux-image-unsigned-7.0.0-14-generic
 
 # RUN ls /workspace
@@ -62,12 +62,27 @@ RUN mkdir /workspace
 RUN sed -i 's/^Types: deb$/Types: deb deb-src/' /etc/apt/sources.list.d/ubuntu.sources && apt update
 
 WORKDIR /workspace
-RUN apt source linux-image-unsigned-7.0.0-14-generic && \
+# Pin the exact Ubuntu kernel source so the build is reproducible. Asking for
+# a binary package name (linux-image-unsigned-...) makes apt pick the `linux`
+# source package at its newest version, which changes with every Ubuntu
+# kernel update. 7.0.0-48.48 is kernel 7.0.14, which the modules path in
+# packer-scripts/arm-ubuntu.pkr.hcl expects. Once Ubuntu publishes a newer
+# kernel this version leaves resolute-updates and this step fails; then pick
+# the new version and check the kernel version still matches.
+RUN apt source linux=7.0.0-48.48 && \
     mv linux-*/ linux-src && \
     ls -la /workspace
 
+# DRM_V3D is turned off because Ubuntu's 7.0.0-41 and later sources have a
+# partial backport of the upstream v3d submit rework that doesn't compile:
+# v3d_submit.c uses has_pm_ref, v3d_pm_runtime_get() and v3d_stats_get(),
+# which aren't in the tree. Ubuntu's own arm64 kernel doesn't build v3d, so
+# this only fails with the upstream defconfig used here. v3d is the
+# Raspberry Pi 4/5 GPU driver, which gem5 doesn't model.
 RUN cd /workspace/linux-src && \
     make defconfig && \
+    ./scripts/config --disable DRM_V3D && \
+    make olddefconfig && \
     make -j"$(nproc)" && \
     make INSTALL_MOD_PATH=/workspace/output modules_install
 # RUN cd /workspace/linux-src && \

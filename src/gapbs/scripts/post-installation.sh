@@ -4,9 +4,11 @@
 # otherwise libboost-all-dev can fill the original, smaller partition.
 echo "Starting partition resizing..."
 
-if [ "$(uname -m)" = "riscv64" ]; then
+if [ "$(uname -m)" = "riscv64" ] && [ "${UBUNTU_VERSION}" = "26.04" ]; then
     # On the riscv images the root filesystem is partition 1, which sits
     # after the boot partitions at the end of the disk, so grow it in place.
+    # Only done for 26.04 so the existing 24.04 image stays the same.
+    apt-get update
     apt-get install -y cloud-guest-utils
     growpart /dev/vda 1
     resize2fs /dev/vda1
@@ -30,6 +32,9 @@ fi
 echo "Partition resizing completed successfully!"
 
 # Install the necessary packages
+# The base image's package lists can be out of date (the 24.04 base is
+# from 2025), so refresh them first or the install 404s.
+apt-get update
 apt-get install -y build-essential libboost-all-dev
 
 echo "Installing GAP Benchmark Suite"
@@ -47,9 +52,11 @@ gunzip facebook_combined.txt.gz
 mv facebook_combined.txt facebook_combined.el
 
 wget https://snap.stanford.edu/data/soc-LiveJournal1.txt.gz
-gunzip soc-LiveJournal1.txt.gz
-sed -i '/^#/d' soc-LiveJournal1.txt # Remove comments from the file as they break the benchmark
-mv soc-LiveJournal1.txt soc-LiveJournal1.el # Rename the file to .el to match the benchmark's expectations
+# Remove the comments from the file as they break the benchmark, and name
+# it .el to match the benchmark's expectations. Done in one pass so only
+# one uncompressed copy (about 1 GB) is ever on the disk.
+gunzip -c soc-LiveJournal1.txt.gz | sed '/^#/d' > soc-LiveJournal1.el
+rm soc-LiveJournal1.txt.gz
 
 echo "Disabling network by default"
 echo "See README.md for instructions on how to enable network"

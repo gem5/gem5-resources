@@ -56,15 +56,19 @@ source "qemu" "initialize" {
   format           = "raw"
   headless         = "true"
   disk_image       = "true"
-  // Password checks are slow under emulation and the password prompts flush
-  // any keys typed ahead of them, so give the logins plenty of time.
+  // login discards anything typed before its password prompt is ready, which
+  // is slow under emulation and when the host's disk is busy. So wait after
+  // the user name and type the password twice: if the first one was
+  // discarded the second logs in, otherwise the shell just reports "12345:
+  // command not found". sudo -S reads its password from the pipe, so it has
+  // no prompt that could discard typed input. The root filesystem is
+  // remounted read-write because QEMU mounts it read-only (the boot process
+  // has m5 exits in it).
   boot_command = ["<wait300>",
                   "gem5<enter><wait20>",
                   "12345<enter><wait30>",
-                  "sudo mount -o remount,rw /<enter><wait20>", // remounting system as read-write as qemu does not like that we have m5 exits in the boot process so it mounts system as read ony.
                   "12345<enter><wait30>",
-                  "sudo mv /etc/netplan/50-cloud-init.yaml.bak /etc/netplan/50-cloud-init.yaml<enter><wait20>",
-                  "sudo netplan apply<enter><wait20>",
+                  "echo 12345 | sudo -S sh -c 'mount -o remount,rw / && mv /etc/netplan/50-cloud-init.yaml.bak /etc/netplan/50-cloud-init.yaml && netplan apply'<enter><wait30>",
                   "<wait>"
                 ]
   iso_checksum     = local.disk_image_data[var.ubuntu_version].iso_checksum

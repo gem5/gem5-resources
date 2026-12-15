@@ -55,7 +55,9 @@ locals {
       output_dir    = "arm-disk-image-26-04"
       http_directory = "http/arm-26-04"
       modules_dir = "kernel-and-modules/arm-ubuntu-26.04/my-arm-7.0.22-kernel/7.0.14"
-      disk_size     = "10000"
+      # Leaves about 430 MB free on the root partition after the build, and
+      # about 370 MB on the npb image built from it (same disk size).
+      disk_size     = "5400"
     }
   }
 }

@@ -37,8 +37,9 @@ locals {
       iso_url        = "./ubuntu-22.04.3-preinstalled-server-riscv64+unmatched.img"
       iso_checksum   = "sha256:b6fc820db60fb7b55dfff62afd70b4d65ca9aa5b61fc4cf16314cce36934baf5"
       output_dir     = "disk-image"
-      kernel_dir     = "my-riscv-5.15.167-kernel"
-      kernel_version = "5.15.167"
+      # 22.04 has always been built with the 6.8.12 kernel modules.
+      kernel_dir     = "my-riscv-6.8.12-kernel"
+      kernel_version = "6.8.12"
     }
     "24.04" = {
       iso_url        = "./ubuntu-24.04-preinstalled-server-riscv64.img"

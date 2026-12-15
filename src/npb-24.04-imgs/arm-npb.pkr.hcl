@@ -45,18 +45,20 @@ locals {
     "24.04" = {
       disk_image_file     = "./arm-ubuntu-24.04-20250515"
       iso_checksum        = "sha256:71698e2b3e424402b49f92f667a73eb372ed24cf0e1751099ee1c6c4f1944483"
-      output_dir          = "disk-image-arm-npb"
+      output_dir          = "disk-image-arm-npb-24-04"
       disk_size           = "4600"
-      netplan_restore_cmd = "sudo mv /etc/netplan/50-cloud-init.yaml.bak /etc/netplan/50-cloud-init.yaml"
+      netplan_restore_cmd = "mv /etc/netplan/50-cloud-init.yaml.bak /etc/netplan/50-cloud-init.yaml"
     }
     "26.04" = {
       # TODO: Point this at the published arm 26.04 base image once it is
       # uploaded to gem5 resources.
       disk_image_file     = "../ubuntu-generic-diskimages/arm-disk-image-26-04/arm-ubuntu"
-      iso_checksum        = "sha256:b3539f2a0a74d47b920ec0808122bb9f7ffba699306d29add950e0e78eb5bfc8"
+      iso_checksum        = "sha256:3c8019f0a30be5f50d39fd70adee7b24c289fba1db787eb4e91424f163f1dd9d"
       output_dir          = "disk-image-arm-npb-26-04"
-      disk_size           = "10000"
-      netplan_restore_cmd = "sudo mv /etc/netplan/00-installer-config.yaml.bak /etc/netplan/00-installer-config.yaml"
+      # Same size as the arm 26.04 base image; the npb build does not grow
+      # the root partition.
+      disk_size           = "5400"
+      netplan_restore_cmd = "mv /etc/netplan/00-installer-config.yaml.bak /etc/netplan/00-installer-config.yaml"
     }
   }
 
@@ -84,16 +86,21 @@ locals {
 
   qemuargs  = var.use_kvm == "true" ? local.qemuargs_kvm : local.qemuargs_no_kvm
   boot_wait = var.use_kvm == "true" ? "<wait130>" : "<wait300>"
-  step_wait = var.use_kvm == "true" ? "<wait>" : "<wait30>"
+  step_wait = var.use_kvm == "true" ? "<wait10>" : "<wait30>"
 }
 
 source "qemu" "initialize" {
+  # login discards anything typed before its password prompt is ready, which
+  # can take seconds when the host's disk is busy. So wait after the user
+  # name and type the password twice: if the first one was discarded the
+  # second logs in, otherwise the shell just reports "12345: command not
+  # found". sudo -S reads its password from the pipe, so it has no prompt
+  # that could discard typed input.
   boot_command     = [local.boot_wait,
                       "gem5<enter>${local.step_wait}",
                       "12345<enter>${local.step_wait}",
-                      "${local.disk_image_data[var.ubuntu_version].netplan_restore_cmd}<enter>${local.step_wait}",
                       "12345<enter>${local.step_wait}",
-                      "sudo netplan apply<enter>${local.step_wait}",
+                      "echo 12345 | sudo -S sh -c '${local.disk_image_data[var.ubuntu_version].netplan_restore_cmd} && netplan apply'<enter>${local.step_wait}",
                       "<wait>"]
   cpus             = "4"
   disk_size        = local.disk_image_data[var.ubuntu_version].disk_size

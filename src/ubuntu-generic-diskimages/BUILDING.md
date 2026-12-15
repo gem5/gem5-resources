@@ -1,17 +1,18 @@
 ---
-title: Building the base x86-ubuntu and arm-ubuntu image for Ubuntu 22.04 and 24.04
+title: Building the base x86-ubuntu and arm-ubuntu image for Ubuntu 22.04, 24.04 and 26.04
 authors:
     - Harshil Patel
 ---
 
-This document provides instructions for creating the **x86-ubuntu** and **arm-ubuntu** disk images. The images can be built for **Ubuntu 22.04** or **Ubuntu 24.04**.
+This document provides instructions for creating the **x86-ubuntu** and **arm-ubuntu** disk images. The images can be built for **Ubuntu 22.04**, **Ubuntu 24.04** or **Ubuntu 26.04**.
 
 ## Directory Structure
 
 - **`files/`**: Contains files that are copied to the disk image.
-- **`kernel-and-modules/`**: Contains scripts and Dockerfiles necessary for building the default kernel in Ubuntu 22.04 and 24.04 for ARM disk images. Each subdirectory corresponds to a specific Ubuntu version:
+- **`kernel-and-modules/`**: Contains scripts and Dockerfiles necessary for building the default kernel in Ubuntu 22.04, 24.04 and 26.04 for ARM disk images. Each subdirectory corresponds to a specific Ubuntu version:
   - **`arm-ubuntu-22.04/`**: Contains a Dockerfile and `copy_modules_to_host.sh` for building the default Ubuntu 22.04 kernel and modules with the `gem5-bridge` module installed.
   - **`arm-ubuntu-24.04/`**: Contains a Dockerfile and `copy_modules_to_host.sh` for building the default Ubuntu 24.04 kernel and modules with the `gem5-bridge` module installed.
+  - **`arm-ubuntu-26.04/`**: Contains a Dockerfile and `copy_modules_to_host.sh` for building the default Ubuntu 26.04 kernel and modules with the `gem5-bridge` module installed.
 
   After building the Dockerfile, you can retrieve the kernel and modules on your host using the `copy_modules_to_host.sh` script.
 - **`scripts/`**: Contains scripts that run on the disk image after installation.
@@ -27,17 +28,21 @@ This document provides instructions for creating the **x86-ubuntu** and **arm-ub
   - **`update-gem5-init.sh`**: Updates the `init` file with `gem5_init.sh` from the `files` directory. The `gem5_init.sh` script updates the `init` script that is run when ubuntu boots to include the `no_systemd` kernel arg, initialize the `gem5-bridge` driver and call an exit event indicating that the kernel has booted.
   - **`update-modules-arm-22.04.sh`**: Installs kernel modules built via the Dockerfile in `kernel-and-modules/arm-ubuntu-22.04` for the ARM 22.04 disk image.
   - **`update-modules-arm-24.04.sh`**: Installs kernel modules built via the Dockerfile in `kernel-and-modules/arm-ubuntu-24.04` for the ARM 24.04 disk image.
+  - **`update-modules-arm-26.04.sh`**: Installs kernel modules built via the Dockerfile in `kernel-and-modules/arm-ubuntu-26.04` for the ARM 26.04 disk image.
 
 - **`http/`**: Contains Ubuntu cloud-init autoinstall files for different architectures and versions.
   - `arm-22-04/`: Autoinstall files for ARM Ubuntu 22.04.
   - `arm-24-04/`: Autoinstall files for ARM Ubuntu 24.04.
-  - `x86/`: Autoinstall files for x86 Ubuntu 22.04 and 24.04.
+  - `arm-26-04/`: Autoinstall files for ARM Ubuntu 26.04.
+  - `x86/`: Autoinstall files for x86 Ubuntu 22.04, 24.04 and 26.04.
 
 - **Disk Image Output Directories**:
-  - `x86-disk-image-22.04/`: x86 Ubuntu 22.04 disk image output.
-  - `x86-disk-image-24.04/`: x86 Ubuntu 24.04 disk image output.
-  - `arm-disk-image-22.04/`: ARM Ubuntu 22.04 disk image output.
-  - `arm-disk-image-24.04/`: ARM Ubuntu 24.04 disk image output.
+  - `x86-disk-image-22-04/`: x86 Ubuntu 22.04 disk image output.
+  - `x86-disk-image-24-04/`: x86 Ubuntu 24.04 disk image output.
+  - `x86-disk-image-26-04/`: x86 Ubuntu 26.04 disk image output.
+  - `arm-disk-image-22-04/`: ARM Ubuntu 22.04 disk image output.
+  - `arm-disk-image-24-04/`: ARM Ubuntu 24.04 disk image output.
+  - `arm-disk-image-26-04/`: ARM Ubuntu 26.04 disk image output.
 
 ## ARM Image Specific Requirements
 
@@ -55,6 +60,7 @@ Since the ARM disk image requires the `gem5-bridge` module to enable running `ge
    ```sh
    cd kernel-and-modules/arm-ubuntu-22.04  # For Ubuntu 22.04
    cd kernel-and-modules/arm-ubuntu-24.04  # For Ubuntu 24.04
+   cd kernel-and-modules/arm-ubuntu-26.04  # For Ubuntu 26.04
    ```
 
 2. **Run the `copy_modules_to_host.sh` Script**
@@ -85,38 +91,25 @@ dd if=/usr/share/qemu-efi-aarch64/QEMU_EFI.fd of=flash0.img conv=notrunc
 ## Building the Disk Image
 
 - **For x86**:
-  Run `build-x86.sh` with either `22.04` or `24.04` as an argument to build the respective x86 disk image in the `ubuntu-generic-diskimages` directory.
+  Run `build-x86.sh` with `22.04`, `24.04` or `26.04` as an argument to build the respective x86 disk image in the `ubuntu-generic-diskimages` directory.
 
   **Note**: This script assumes you are running on x86 host.
 
 - **For ARM**:
-  Run `build-arm.sh` with `22.04` or `24.04` to build the respective ARM disk image in `ubuntu-generic-diskimages`.
+  Run `build-arm.sh` with `22.04`, `24.04` or `26.04` to build the respective ARM disk image in `ubuntu-generic-diskimages`.
 
-  **ARM Build Assumption**:
-  The build assumes execution on an **ARM machine**, as it uses KVM for virtualization. If running on a non-ARM host, update `build-arm.sh` by setting `"use_kvm=false"` in the `./packer build` command:
-
-  ```bash
-  ./packer build -var "use_kvm=false" -var "ubuntu_version=${ubuntu_version}" ./packer-scripts/arm-ubuntu.pkr.hcl
-  ```
-
-  You would also need to update the isa of the packer binary being downloaded in the `build-arm.sh` file. To download the `amd64` packer binary you can update the section that downloads the packer binary in `build-arm.sh` file to the following:
+  `build-arm.sh` downloads the Packer binary for the host architecture, initializes Packer, and builds the disk image. It takes an optional second argument, `use_kvm` (`true` or `false`). It defaults to `true` on an ARM host, which uses KVM, and to `false` on any other host, where the guest is emulated and the build takes much longer (several hours). For example, to build the 26.04 image on an x86 host:
 
   ```bash
-  if [ ! -f ./packer ]; then
-      wget https://releases.hashicorp.com/packer/${PACKER_VERSION}/packer_${PACKER_VERSION}_linux_amd64.zip;
-      unzip packer_${PACKER_VERSION}_linux_amd64.zip;
-      rm packer_${PACKER_VERSION}_linux_amd64.zip;
-  fi
+  ./build-arm.sh 26.04 false
   ```
-
-  The `build-arm.sh` script downloads the Packer binary, initializes Packer, and builds the disk image.
 
 ## Kernel Extraction (x86 Only)
 
 For **x86 disk images**, the kernel is extracted as part of the post-installation process.
 
 - The extracted kernel is stored in `/home/gem5/vmlinux-x86-ubuntu` within the disk image.
-- Packer's **file provisioner** (`direction=download`) copies this file to the host machine in the `x86-disk-image-24.04/` or `x86-disk-image-22.04/` output directory depending upon the disk image being built.
+- Packer's **file provisioner** (`direction=download`) copies this file to the host machine in the `x86-disk-image-22-04/`, `x86-disk-image-24-04/` or `x86-disk-image-26-04/` output directory depending upon the disk image being built.
 - The kernel version is printed before extraction in `post-installation.sh`.
 
 This kernel can be used as a resource for **gem5 simulations** and is not restricted to this disk image.

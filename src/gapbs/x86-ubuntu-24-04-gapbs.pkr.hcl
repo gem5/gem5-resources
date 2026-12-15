@@ -37,30 +37,41 @@ locals {
       disk_image_file     = "./x86-ubuntu-24.04-20250515"
       iso_checksum        = "sha256:58dfdabfd2510657776ad946c8c4e9cceacbd0806414690598a4f4808c2349b6"
       output_dir          = "disk-image-gapbs-ubuntu-24-04"
-      netplan_restore_cmd = "sudo mv /etc/netplan/50-cloud-init.yaml.bak /etc/netplan/50-cloud-init.yaml"
+      disk_size           = "5800"
+      netplan_restore_cmd = "mv /etc/netplan/50-cloud-init.yaml.bak /etc/netplan/50-cloud-init.yaml"
     }
     "26.04" = {
       # TODO: Point this at the published x86 26.04 base image once it is
       # uploaded to gem5 resources.
       disk_image_file     = "../ubuntu-generic-diskimages/x86-disk-image-26-04/x86-ubuntu"
-      iso_checksum        = "sha256:7cb34299123875a87fa494f31690fdbea25084f46736cb51b03dc8e8269b9e06"
+      iso_checksum        = "sha256:bdbbf1314d40a530529067449b50e1fd8b263435549662eb0c08b65112a8c9c7"
       output_dir          = "disk-image-gapbs-ubuntu-26-04"
-      netplan_restore_cmd = "sudo mv /etc/netplan/00-installer-config.yaml.bak /etc/netplan/00-installer-config.yaml"
+      # The build grows the root partition to fill the disk. The 26.04 base
+      # image is fuller than 24.04, so this needs more room; it leaves about
+      # 390 MB free after the build (the LiveJournal step briefly needs ~260 MB
+      # more).
+      disk_size           = "6800"
+      netplan_restore_cmd = "mv /etc/netplan/00-installer-config.yaml.bak /etc/netplan/00-installer-config.yaml"
     }
   }
 }
 
 source "qemu" "initialize" {
   accelerator      = "kvm"
+  # login discards anything typed before its password prompt is ready, which
+  # can take seconds when the host's disk is busy. So wait after the user
+  # name and type the password twice: if the first one was discarded the
+  # second logs in, otherwise the shell just reports "12345: command not
+  # found". sudo -S reads its password from the pipe, so it has no prompt
+  # that could discard typed input.
   boot_command     = ["<wait120>",
-                      "gem5<enter><wait>",
-                      "12345<enter><wait>",
-                      "${local.disk_image_data[var.ubuntu_version].netplan_restore_cmd}<enter><wait>",
-                      "12345<enter><wait>",
-                      "sudo netplan apply<enter><wait>",
+                      "gem5<enter><wait10>",
+                      "12345<enter><wait10>",
+                      "12345<enter><wait10>",
+                      "echo 12345 | sudo -S sh -c '${local.disk_image_data[var.ubuntu_version].netplan_restore_cmd} && netplan apply'<enter><wait10>",
                       "<wait>"]
   cpus             = "4"
-  disk_size        = "5800"
+  disk_size        = local.disk_image_data[var.ubuntu_version].disk_size
   format           = "raw"
   headless         = "true"
   disk_image       = "true"

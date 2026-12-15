@@ -119,7 +119,7 @@ build {
   }
 
   provisioner "shell" {
-    execute_command = "echo '${var.ssh_password}' |  {{ .Vars }} sudo --preserve-env=ISA,UBUNTU_VERSION -S bash '{{ .Path }}'"
+    execute_command = "echo '${var.ssh_password}' | {{ .Vars }} sudo --preserve-env=ISA,UBUNTU_VERSION -S bash '{{ .Path }}'"
     scripts = ["scripts/disable-systemd-services-x86.sh",
                "scripts/disable-network.sh"
               ]
