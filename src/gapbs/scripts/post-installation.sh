@@ -23,10 +23,10 @@ else
       echo          # Default last sector (expand to full size)
       echo N        # Keep the existing ext4 signature
       echo w        # Write changes
-    ) | sudo fdisk /dev/vda
+    ) | fdisk /dev/vda
 
     # Resize the filesystem to use the expanded partition
-    sudo resize2fs /dev/vda2
+    resize2fs /dev/vda2
 fi
 
 echo "Partition resizing completed successfully!"

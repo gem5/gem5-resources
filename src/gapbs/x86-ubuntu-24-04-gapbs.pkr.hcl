@@ -41,10 +41,8 @@ locals {
       netplan_restore_cmd = "mv /etc/netplan/50-cloud-init.yaml.bak /etc/netplan/50-cloud-init.yaml"
     }
     "26.04" = {
-      # TODO: Point this at the published x86 26.04 base image once it is
-      # uploaded to gem5 resources.
-      disk_image_file     = "../ubuntu-generic-diskimages/x86-disk-image-26-04/x86-ubuntu"
-      iso_checksum        = "sha256:bdbbf1314d40a530529067449b50e1fd8b263435549662eb0c08b65112a8c9c7"
+      disk_image_file     = "./x86-ubuntu-26.04-20261215"
+      iso_checksum        = "sha256:5ad68f9a4c22a7f786d151de44512730bb96d3d8c5296b4caf01fb566d77f6a8"
       output_dir          = "disk-image-gapbs-ubuntu-26-04"
       # The build grows the root partition to fill the disk. The 26.04 base
       # image is fuller than 24.04, so this needs more room.

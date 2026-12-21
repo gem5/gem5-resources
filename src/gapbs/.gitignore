@@ -1,7 +1,9 @@
 disk-image-ubuntu-24-04/
-disk-image-ubuntu-26-04/
 disk-image-gapbs-ubuntu-*/
-riscv-disk-image-ubuntu-*/
 arm-disk-image-*/
 files/
+riscv-disk-image-ubuntu-*/
 riscv-ubuntu-24.04-*
+x86-ubuntu-26.04-*
+arm-ubuntu-26.04-*
+riscv-ubuntu-26.04-*

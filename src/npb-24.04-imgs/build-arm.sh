@@ -52,13 +52,9 @@ if [ "$ubuntu_version" = "24.04" ]; then
         gunzip arm-ubuntu-24.04-20250515.gz
     fi
 elif [ "$ubuntu_version" = "26.04" ]; then
-    # TODO: Download the published arm 26.04 base image once it is uploaded
-    # to gem5 resources. Until then, build it with
-    # src/ubuntu-generic-diskimages/build-arm.sh 26.04.
-    if [ ! -f ../ubuntu-generic-diskimages/arm-disk-image-26-04/arm-ubuntu ]; then
-        echo "Error: Build the arm 26.04 base image first with"
-        echo "src/ubuntu-generic-diskimages/build-arm.sh 26.04"
-        exit 1
+    if [ ! -f ./arm-ubuntu-26.04-20261215 ]; then
+        wget https://dist.gem5.org/dist/develop/images/arm/ubuntu-26-04/arm-ubuntu-26.04-20261215.gz
+        gunzip arm-ubuntu-26.04-20261215.gz
     fi
 fi
 

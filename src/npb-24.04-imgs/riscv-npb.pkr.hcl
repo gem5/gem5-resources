@@ -40,10 +40,8 @@ locals {
       disk_size       = "5000"
     }
     "26.04" = {
-      # TODO: Point this at the published riscv 26.04 base image once it is
-      # uploaded to gem5 resources.
-      disk_image_file = "../riscv-fs/riscv-ubuntu-22.04-24.04/disk-image-26.04/riscv-ubuntu"
-      iso_checksum    = "sha256:6baa867d16b773e93d805a4c186b333589d32cc852458fbc2eaa7b5b6099c791"
+      disk_image_file = "./riscv-ubuntu-26.04-20261215"
+      iso_checksum    = "sha256:534fd10de97518473694c6adf69fee9e6a55bf1259327d5b9c4794eda2afb897"
       output_dir      = "disk-image-riscv-npb-26-04"
       # The 26.04 base image has little free space left; the extra space is
       # claimed by growing the root partition in post-installation.sh.

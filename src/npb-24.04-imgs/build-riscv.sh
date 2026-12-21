@@ -33,13 +33,9 @@ if [ "$ubuntu_version" = "24.04" ]; then
         gunzip riscv-ubuntu-24.04-20250515.gz;
     fi
 elif [ "$ubuntu_version" = "26.04" ]; then
-    # TODO: Download the published riscv 26.04 base image once it is uploaded
-    # to gem5 resources. Until then, build it with
-    # src/riscv-fs/riscv-ubuntu-22.04-24.04/build.sh 26.04.
-    if [ ! -f ../riscv-fs/riscv-ubuntu-22.04-24.04/disk-image-26.04/riscv-ubuntu ]; then
-        echo "Error: Build the riscv 26.04 base image first with"
-        echo "src/riscv-fs/riscv-ubuntu-22.04-24.04/build.sh 26.04"
-        exit 1
+    if [ ! -f ./riscv-ubuntu-26.04-20261215 ]; then
+        wget https://dist.gem5.org/dist/develop/images/riscv/ubuntu-26-04/riscv-ubuntu-26.04-20261215.gz
+        gunzip riscv-ubuntu-26.04-20261215.gz
     fi
 fi
 

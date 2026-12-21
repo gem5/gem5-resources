@@ -50,10 +50,8 @@ locals {
       netplan_restore_cmd = "mv /etc/netplan/50-cloud-init.yaml.bak /etc/netplan/50-cloud-init.yaml"
     }
     "26.04" = {
-      # TODO: Point this at the published arm 26.04 base image once it is
-      # uploaded to gem5 resources.
-      disk_image_file     = "../ubuntu-generic-diskimages/arm-disk-image-26-04/arm-ubuntu"
-      iso_checksum        = "sha256:3c8019f0a30be5f50d39fd70adee7b24c289fba1db787eb4e91424f163f1dd9d"
+      disk_image_file     = "./arm-ubuntu-26.04-20261215"
+      iso_checksum        = "sha256:e64ac4ac81f104c2c405bd3c099bc4f579b14aa2c2aebcafc5ed44bdfb1600df"
       output_dir          = "arm-disk-image-26-04"
       # The build grows the root partition to fill the disk. This leaves about
       # 450 MB free after the build (the LiveJournal step briefly needs ~260 MB

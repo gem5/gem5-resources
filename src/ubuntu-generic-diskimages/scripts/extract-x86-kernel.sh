@@ -13,13 +13,13 @@ fi
 
 
 if [ "${UBUNTU_VERSION}" = "22.04" ] || [ "${UBUNTU_VERSION}" = "24.04" ]; then
-    sudo apt -y install "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)"
+    apt -y install "linux-headers-$(uname -r)" "linux-modules-extra-$(uname -r)"
 elif [ "${UBUNTU_VERSION}" = "26.04" ]; then
-    sudo apt -y install "linux-headers-$(uname -r)"
+    apt -y install "linux-headers-$(uname -r)"
 else
     echo "Error: Unsupported UBUNTU_VERSION '${UBUNTU_VERSION}'."
     exit 1
 fi
 
 echo "Extracting linux kernel $(uname -r) to /home/gem5/vmlinux-x86-ubuntu"
-sudo bash -c "/usr/src/linux-headers-$(uname -r)/scripts/extract-vmlinux /boot/vmlinuz-$(uname -r) > /home/gem5/vmlinux-x86-ubuntu"
+/usr/src/linux-headers-$(uname -r)/scripts/extract-vmlinux /boot/vmlinuz-$(uname -r) > /home/gem5/vmlinux-x86-ubuntu
