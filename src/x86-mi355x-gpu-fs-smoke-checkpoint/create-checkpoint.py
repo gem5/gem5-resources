@@ -67,7 +67,13 @@ parser.add_argument(
 args = parser.parse_args()
 
 gem5_root = args.gem5_root.resolve()
-config = gem5_root / "tests" / "gem5" / "gpu" / "configs" / "mi355x_gpu.py"
+config = (
+    gem5_root
+    / "configs"
+    / "example"
+    / "gem5_library"
+    / "x86-mi355x-gpu-checkpoint.py"
+)
 if not config.is_file():
     parser.error(f"MI355X GPUFS config not found: {config}")
 sys.path.insert(0, str(config.parent))
