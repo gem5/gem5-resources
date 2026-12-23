@@ -1,11 +1,11 @@
 ---
-title: Base Linux x86-ubuntu and arm-ubuntu image with Ubuntu 22.04 or 24.04
+title: Base Linux x86-ubuntu and arm-ubuntu image with Ubuntu 22.04, 24.04 or 26.04
 shortdoc: >
     Resources to build a generic x86-ubuntu or arm-ubuntu disk image and run a "boot-exit" test.
 authors: ["Harshil Patel"]
 ---
 
-The disk images are based on Ubuntu and support both x86 and ARM architectures, specifically Ubuntu 22.04 and 24.04. These images have their .bashrc files modified to execute a script passed from the gem5 configuration files (using the m5 readfile instruction). The boot-exit test passes a script that causes the guest OS to terminate the simulation (using the m5 exit instruction) as soon as the system boots.
+The disk images are based on Ubuntu and support both x86 and ARM architectures, specifically Ubuntu 22.04, 24.04 and 26.04. These images have their .bashrc files modified to execute a script passed from the gem5 configuration files (using the m5 readfile instruction). The boot-exit test passes a script that causes the guest OS to terminate the simulation (using the m5 exit instruction) as soon as the system boots.
 
 ## What's on the disk?
 
@@ -20,7 +20,7 @@ Thus, you should be able to build packages on the disk and easily link to the ge
 
 The disk has network disabled by default to improve boot time in gem5.
 
-If you want to enable networking, you need to modify the disk image and move the file `/etc/netplan/00-installer-config.yaml.bak` or `/etc/netplan/50-cloud-init.yaml.bak` to `/etc/netplan/00-installer-config.yaml` or `/etc/netplan/50-cloud-init.yaml` depending on which config file the disk image contains. The x86 ubuntu 22.04 image should have `/etc/netplan/00-installer-config.yaml` and the other images should have ``/etc/netplan/50-cloud-init.yaml`.
+If you want to enable networking, you need to modify the disk image and move the file `/etc/netplan/00-installer-config.yaml.bak` or `/etc/netplan/50-cloud-init.yaml.bak` to `/etc/netplan/00-installer-config.yaml` or `/etc/netplan/50-cloud-init.yaml` depending on which config file the disk image contains. The x86 ubuntu 22.04 and the x86 and arm ubuntu 26.04 images should have `/etc/netplan/00-installer-config.yaml` and the other images should have `/etc/netplan/50-cloud-init.yaml`.
 For example you can use the following commands to re-enable network:
 
 ```sh

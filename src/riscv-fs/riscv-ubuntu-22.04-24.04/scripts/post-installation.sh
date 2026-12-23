@@ -5,6 +5,17 @@
 
 echo 'Post Installation Started'
 
+# Ensure the UBUNTU_VERSION and KERNEL_VERSION environment variables are set
+if [ -z "$UBUNTU_VERSION" ]; then
+  echo "Error: UBUNTU_VERSION environment variable is not set."
+  exit 1
+fi
+
+if [ -z "$KERNEL_VERSION" ]; then
+  echo "Error: KERNEL_VERSION environment variable is not set."
+  exit 1
+fi
+
 echo 'installing packages'
 apt-get update
 apt-get install -y scons
@@ -21,9 +32,9 @@ systemctl mask boot-efi.mount
 systemctl daemon-reload
 
 
-mv /home/gem5/6.8.12 /lib/modules/6.8.12
-depmod --quick -a 6.8.12
-update-initramfs -u -k 6.8.12
+mv /home/gem5/${KERNEL_VERSION} /lib/modules/${KERNEL_VERSION}
+depmod --quick -a ${KERNEL_VERSION}
+update-initramfs -u -k ${KERNEL_VERSION}
 
 # Giving execute permissions to the after_boot.sh script
 chmod 4577 /home/gem5/after_boot.sh
@@ -45,7 +56,7 @@ rm /etc/update-motd.d/*
 echo "Building and installing gem5-bridge (m5) and libm5"
 
 # Just get the files we need
-git clone https://github.com/gem5/gem5.git --depth=1 --filter=blob:none --no-checkout --sparse --single-branch --branch=stable
+git clone https://github.com/gem5/gem5.git --depth=1 --filter=blob:none --no-checkout --sparse --single-branch --branch=v26.0.0.0
 pushd gem5
 # Checkout just the files we need
 git sparse-checkout add util/m5
@@ -92,5 +103,35 @@ echo "Disabling cloud-init services"
 # Disable systemd targets for cloud-init that wait for its completion
 systemctl disable cloud-init.target
 systemctl mask cloud-init.target
+
+if [ "${UBUNTU_VERSION}" = "26.04" ]; then
+    # The riscv image starts from Ubuntu's preinstalled server image, which keeps
+    # services that the x86/arm minimal installs don't have or disable (see
+    # ubuntu-generic-diskimages/scripts/disable-systemd-services-arm.sh). They
+    # are not needed in gem5 and slow the simulated boot down a lot. Not every
+    # unit exists in every Ubuntu version, so ignore the ones that are missing.
+    # Only done for 26.04 so the existing 22.04/24.04 images stay the same.
+    echo "Disabling systemd services not needed in gem5"
+    for unit in \
+        multipathd.service multipathd.socket \
+        snapd.service snapd.socket snapd.seeded.service snapd.apparmor.service \
+        lxd-installer.socket \
+        apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service \
+        fstrim.timer \
+        accounts-daemon.service \
+        lvm2-monitor.service \
+        apparmor.service \
+        udisks2.service \
+        chrony.service systemd-timesyncd.service \
+        rsyslog.service \
+        networkd-dispatcher.service; do
+        systemctl disable "$unit" || true
+    done
+    for unit in ModemManager.service \
+        plymouth-start.service plymouth-quit.service plymouth-read-write.service; do
+        systemctl mask "$unit" || true
+    done
+    systemctl set-default multi-user.target
+fi
 
 echo "Post Installation Done"

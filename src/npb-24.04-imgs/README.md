@@ -53,19 +53,19 @@ dd if=/usr/share/qemu-efi-aarch64/QEMU_EFI.fd of=flash0.img conv=notrunc
 Assuming that you are in the `src/npb-24.04-imgs/` directory, run
 
 ```sh
-./build-x86.sh          # the script downloading packer binary and building 
+./build-x86.sh <ubuntu_version>          # the script downloading packer binary and building
 ```
 
-to build the x86 disk image or
+where `<ubuntu_version>` is either `24.04` or `26.04`, e.g. `./build-x86.sh 24.04`, to build the x86 disk image or
 
 ```sh
-./build-arm.sh
+./build-arm.sh <ubuntu_version> [use_kvm]
 ```
 
-to run the arm disk image or
+to build the arm disk image (`use_kvm` is `true` or `false`; it defaults to `true` on an arm64 host and `false` otherwise, where the guest is emulated and the build is much slower) or
 
 ```sh
-./build-riscv.sh
+./build-riscv.sh <ubuntu_version>
 ```
 
 to run the riscv disk image.
@@ -74,9 +74,9 @@ to run the riscv disk image.
 If the build process is hanging during login, the `<wait>` commands in the boot_command section may need adjustment to match your local machine's boot timing.
 These wait durations (e.g., `<wait120>`) should be tuned based on how fast your system boots the disk image, slower machines may require longer waits.
 
-After this process succeeds, the disk image can be found on the `npb-24.04-imgs/disk-image-x86-npb/disk-image-x86-npb`, `npb-24.04-imgs/disk-image-arm-npb/disk-image-arm-npb` or `npb-24.04-imgs/disk-image-riscv-npb/disk-image-riscv-npb` respectively.
+After this process succeeds, the disk image can be found in the `npb-24.04-imgs/disk-image-x86-npb-<ubuntu_version>/` (e.g. `disk-image-x86-npb-24-04/`), `npb-24.04-imgs/disk-image-arm-npb-<ubuntu_version>/` or `npb-24.04-imgs/disk-image-riscv-npb-<ubuntu_version>/` directory respectively.
 
-This npb image uses the prebuilt ubuntu 24.04 image as a base image. The npb image also throws the same exit events as the base image.
+The 24.04 npb images use the prebuilt ubuntu 24.04 image as a base image. The 26.04 npb images use the ubuntu 26.04 base image built from `src/ubuntu-generic-diskimages` (x86 and arm) or `src/riscv-fs/riscv-ubuntu-22.04-24.04` (riscv), so build that first (e.g. `./build-x86.sh 26.04`, `./build-arm.sh 26.04` or `./build.sh 26.04` in that directory). The npb image also throws the same exit events as the base image.
 
 Each benchmark also has its regions of interests annotated and they throw a `gem5-bridge workbegin` and `gem5-bridge workend` exit event.
 

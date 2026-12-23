@@ -26,9 +26,15 @@ Assuming that you are in the `src/gapbs/` directory, run
 ./build-{ISA}.sh          # the script downloading packer binary and building the disk image. {ISA} is `x86`, `arm`, or `riscv`.
 ```
 
-After this process succeeds, the disk image can be found on the `src/gapbs/disk-image-ubuntu-24-04`.
+`build-x86.sh`, `build-arm.sh` and `build-riscv.sh` take the Ubuntu version, either `24.04` or `26.04`, e.g. `./build-x86.sh 24.04`. `build-arm.sh` also takes an optional `use_kvm` argument (`true` or `false`); it defaults to `true` on an arm64 host and `false` otherwise, where the guest is emulated and the build is much slower.
 
-This gapbs image uses the prebuilt ubuntu 24.04 image as a base image. The gapbs image also throws the same exit events as the base image. For more details on the exit events, check out the [Boot Sequences](#boot-sequences) section.
+After this process succeeds, the disk image can be found in:
+
+- x86: `src/gapbs/disk-image-gapbs-ubuntu-<ubuntu_version>/` (e.g. `disk-image-gapbs-ubuntu-24-04/`)
+- arm: `src/gapbs/arm-disk-image-<ubuntu_version>/` (e.g. `arm-disk-image-24-04/`)
+- riscv: `src/gapbs/riscv-disk-image-ubuntu-<ubuntu_version>/` (e.g. `riscv-disk-image-ubuntu-24-04/`)
+
+The 24.04 gapbs images use the prebuilt ubuntu 24.04 image as a base image. The 26.04 gapbs images use the ubuntu 26.04 base image built from `src/ubuntu-generic-diskimages` (x86 and arm) or `src/riscv-fs/riscv-ubuntu-22.04-24.04` (riscv), so build that first (e.g. `./build-x86.sh 26.04`, `./build-arm.sh 26.04` or `./build.sh 26.04` in that directory). The gapbs image also throws the same exit events as the base image. For more details on the exit events, check out the [Boot Sequences](#boot-sequences) section.
 
 Each benchmark also has its regions of interest annotated and they throw a `gem5-bridge hypercall 4` (work_begin hypercall) and `gem5-bridge hypercall 5` (work_end hypercall) exit event.
 

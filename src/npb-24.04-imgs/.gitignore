@@ -2,3 +2,7 @@ disk-image*/
 arm-ubuntu-*
 disk-image-arm-npb
 disk-image-x86-npb
+files/
+riscv-ubuntu-24.04-*
+x86-ubuntu-26.04-*
+riscv-ubuntu-26.04-*
