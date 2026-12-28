@@ -24,14 +24,12 @@ The guests check return values, errno, and guest-visible effects for
 - Identity and synchronization: uname, getcwd, getpid, getppid,
   getuid, geteuid, getgid, getegid, gettid, tgkill, futex, and pipe2.
 
-The test runs each guest once on an atomic core and requires
-build/ALL/gem5.opt.
-
 Each guest now exercises the fixed-destination mremap check, vectored
 reads and writes, pipes, and relative openat paths using directory
 descriptors without a trailing slash. These cases guard the simulator
-fixes in [gem5 PR #4015](https://github.com/gem5/gem5/pull/4015). The test runs each guest once on an atomic core
-and requires build/ALL/gem5.opt.
+fixes in [gem5 PR #4015](https://github.com/gem5/gem5/pull/4015).
+The test runs each guest once on an atomic core and requires
+build/ALL/gem5.opt.
 
 The tests cover common operations, not every syscall or every branch in
 the handlers. Coverage percentages require an instrumented gem5 run.
