@@ -4,7 +4,7 @@ This directory builds three static, 64-bit Linux guests for the
 gem5/gem5 TestLib suite at tests/gem5/se_mode/syscalls.
 The source is versioned here. Publish the three binaries as resource IDs
 x86-se-syscalls, arm-se-syscalls, and riscv-se-syscalls, each at
-version 1.1.0. No source resource is needed.
+version 2.0.0. No source resource is needed.
 
 Run make on a Linux host with x86_64-linux-gnu-gcc,
 aarch64-linux-gnu-gcc, and riscv64-linux-gnu-gcc. The Makefile uses
