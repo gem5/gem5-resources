@@ -1,0 +1,18 @@
+The generated assembly tests are copyright (C) 2025 Harvey Mudd College
+& Oklahoma State University, UET Lahore, Habib University, licensed under
+[Apache-2.0](COPYING.APACHE). The ELFs also incorporate [ACT environment
+code][env] licensed under Apache-2.0 and [BSD-3-Clause](COPYING.BSD),
+including the following notices.
+
+- Copyright (c) 2020-2023. RISC-V International. All rights reserved.
+- Copyright (c) 2023 RISC-V International
+- Copyright (c) Qualcomm Technologies, Inc. and/or its subsidiaries.
+
+The environment includes work by Jordan Carlin and Sadhvi Narayanan.
+The [gem5 model macros][macros] are by Jordan Carlin, February 2026,
+under BSD-3-Clause. The test assembly, trap handlers and self-checks are
+used unmodified.
+
+[act]: https://github.com/riscv/riscv-arch-test/tree/5cea4c08876c1844c827a878987c8d2f8b8cd305/tests/priv
+[env]: https://github.com/riscv/riscv-arch-test/tree/5cea4c08876c1844c827a878987c8d2f8b8cd305/tests/env
+[macros]: https://github.com/riscv/riscv-arch-test/blob/5cea4c08876c1844c827a878987c8d2f8b8cd305/config/gem5/gem5-RVA23S64/rvmodel_macros.h

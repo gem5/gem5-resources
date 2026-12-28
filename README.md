@@ -104,6 +104,11 @@ polite manner. Rude and/or dismissive remarks will not be tolerated.**
 Once your change has been accepted by reviewers a maintainer will squash and 
 merge your pull request into the gem5-resources repository. 
 
+## RISC-V MMU tests
+
+The [RV64 page table tests](src/riscv-mmu/README.md) build individual
+binaries for the `riscv-mmu-act-suite` bare-metal workloads.
+
 ## Resource: RISCV Tests
 
 The RISCV Tests source can be found in the `src/riscv-tests` directory. More
