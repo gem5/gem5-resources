@@ -40,7 +40,7 @@ for isa in ("x86", "arm", "riscv"):
             "category": "binary",
             "architecture": isa,
             "description": f"64-bit Linux SE syscall tests for {isa}",
-            "resource_version": "1.0.0",
+            "resource_version": "1.1.0",
             "gem5_versions": ["27.0"],
             "url": path.as_uri(),
             "md5sum": hashlib.md5(path.read_bytes()).hexdigest(),

@@ -67,7 +67,7 @@ _Static_assert(sizeof(long) == 8, "Requires a 64-bit Linux ABI");
     } while (0)
 
 static void
-check_remap(int test_fixed)
+check_remap(void)
 {
     const size_t page = sysconf(_SC_PAGESIZE);
     const size_t len = page + 1;
@@ -85,10 +85,8 @@ check_remap(int test_fixed)
     EXPECT_ERROR(syscall(SYS_mremap, p, overflow, len, 0), EINVAL);
     EXPECT_ERROR(syscall(SYS_mremap, p, len, overflow, 0), EINVAL);
     EXPECT_ERROR(syscall(SYS_mremap, p + 1, len, len, 0), EINVAL);
-    if (test_fixed) {
-        EXPECT_ERROR(syscall(SYS_mremap, p, len, len,
-                             MREMAP_MAYMOVE | MREMAP_FIXED, p + 1), EINVAL);
-    }
+    EXPECT_ERROR(syscall(SYS_mremap, p, len, len,
+                         MREMAP_MAYMOVE | MREMAP_FIXED, p + 1), EINVAL);
     CHECK(p[0] == 11 && p[page - 1] == 22 && p[2 * page - 1] == 33);
 
     // Both lengths round to two pages. This must not require MAYMOVE.
@@ -192,10 +190,6 @@ check_vectors(const char *path)
     CHECK(lseek(copy, 0, SEEK_SET) == 0);
 
     char bytes[8] = ".......";
-#if defined(__riscv)
-    // The RV64 SE table dispatches writev but has no entry for readv.
-    CHECK(read(copy, bytes, 7) == 7);
-#else
     struct iovec in[] = {{bytes, 1}, {bytes + 1, 0}, {bytes + 1, 5}};
     many[Limit - 1] = (struct iovec){bytes + 6, 1};
     many[Limit] = (struct iovec){bytes + 7, 1};
@@ -207,14 +201,11 @@ check_vectors(const char *path)
     CHECK(syscall(SYS_readv, copy, in, 3) == 6);
     CHECK(memcmp(bytes, "abcdef.", 8) == 0);
     CHECK(syscall(SYS_readv, copy, many, Limit) == 1);
-#endif
     CHECK(memcmp(bytes, "abcdef!", 8) == 0);
     CHECK(lseek(copy, 0, SEEK_CUR) == 7);
     CHECK(close(copy) == 0);
 }
 
-#if !defined(__aarch64__)
-// AArch64 has no SE handler for pipe2.
 static void
 check_pipe(void)
 {
@@ -230,7 +221,6 @@ check_pipe(void)
     CHECK(read(fds[0], bytes, sizeof(bytes)) == 0);
     CHECK(close(fds[0]) == 0);
 }
-#endif
 
 
 static void
@@ -278,22 +268,16 @@ check_file_basics(const char *path)
 
 
 static void
-check_paths(const char *path, int test_relative)
+check_paths(const char *path)
 {
-    char dir[4096], dir_with_slash[4096];
+    char dir[4096];
     char item[4096], alias[4096], moved[4096];
     CHECK((size_t)snprintf(dir, sizeof(dir), "%s-dir", path) < sizeof(dir));
-    CHECK((size_t)snprintf(dir_with_slash, sizeof(dir_with_slash),
-                           "%s/", dir) < sizeof(dir_with_slash));
     CHECK((size_t)snprintf(item, sizeof(item), "%s/item", dir) < sizeof(item));
     CHECK((size_t)snprintf(alias, sizeof(alias), "%s/alias", dir) < sizeof(alias));
     CHECK((size_t)snprintf(moved, sizeof(moved), "%s/moved", dir) < sizeof(moved));
     CHECK(syscall(SYS_mkdirat, AT_FDCWD, dir, 0700) == 0);
-    // openat currently concatenates the stored directory name and a
-    // relative filename without adding a slash. Keep the normal suite
-    // usable and expose the failing form through --relative.
-    const char *directory = test_relative ? dir : dir_with_slash;
-    int dfd = syscall(SYS_openat, AT_FDCWD, directory,
+    int dfd = syscall(SYS_openat, AT_FDCWD, dir,
                       O_RDONLY | O_DIRECTORY, 0);
     CHECK(dfd >= 0);
     int fd = syscall(SYS_openat, dfd, "item",
@@ -380,24 +364,14 @@ check_process(void)
 int
 main(int argc, char **argv)
 {
-    CHECK(argc == 2 || (argc == 3 &&
-          (strcmp(argv[2], "fixed") == 0 ||
-           strcmp(argv[2], "relative") == 0)));
-#if defined(__riscv)
-    // RV64 SE currently decodes MREMAP_FIXED as 0x20 instead of 0x2.
-    check_remap(argc == 3 && strcmp(argv[2], "fixed") == 0);
-#else
-    check_remap(1);
-#endif
+    CHECK(argc == 2);
+    check_remap();
     check_usage();
     check_vectors(argv[1]);
     check_file_basics(argv[1]);
-    check_paths(argv[1], argc == 3 &&
-                strcmp(argv[2], "relative") == 0);
+    check_paths(argv[1]);
     check_identity_and_time();
-#if !defined(__aarch64__)
     check_pipe();
-#endif
     check_process();
     puts("SE syscalls: PASS");
     return EXIT_SUCCESS;
