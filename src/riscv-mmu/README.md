@@ -4,12 +4,13 @@ This directory builds `riscv-mmu-act-suite` version `1.0.0`
 for gem5's `tests/gem5/riscv-unittests/riscv_baremetal/test_mmu.py`.
 It contains 33 workloads, each with its own scalar RV64 ELF.
 The tests cover Sv39, Sv48, Sv57, PMP checks during page walks,
-Svnapot, Svade, Svadu and Sv39x4 two-stage translation. This is a
-focused subset of ACT4.
+Svnapot, Svade, Svadu and Sv39x4 two-stage translation. They are a
+subset of the [RISC-V Architectural Certification Tests][act].
 
-The [assembly](tests/priv) is copied unchanged from [RISC-V Architectural
-Certification Tests][act]. The build checks each file against the pinned
-revision and uses its environment, linker script and gem5 model macros.
+The [assembly](tests/priv) is copied unchanged from the
+[privileged tests at the pinned ACT4 revision][priv]. The build checks
+each file against that revision and uses its environment, linker script
+and gem5 model macros.
 ACT runs each signature generator on Sail, then builds the self-checking
 ELF. See [NOTICE](NOTICE) and the included licenses for attribution.
 
@@ -84,5 +85,6 @@ sets gem5's VMID width and delegation bits and uses no external guest
 interrupt files. Sail emits zero transformed instructions for final
 faults. The tests retain the upstream trap handlers and checks.
 
-[act]: https://github.com/riscv/riscv-arch-test/tree/5cea4c08876c1844c827a878987c8d2f8b8cd305/tests/priv
+[act]: https://github.com/riscv/riscv-arch-test
+[priv]: https://github.com/riscv/riscv-arch-test/tree/5cea4c08876c1844c827a878987c8d2f8b8cd305/tests/priv
 [sail]: https://github.com/riscv/sail-riscv/releases/tag/0.17.1
