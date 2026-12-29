@@ -1,1 +1,2 @@
 tests/rv64i/*/*.S linguist-generated=true
+known-failures/*.S linguist-generated=true

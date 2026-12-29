@@ -1,26 +1,35 @@
-# RISC-V ACT4 vector instruction tests
+# RISC-V vector instruction tests
 
-`riscv-rvv-act-suite` version `1.0.0` contains nine RV64 workloads.
-Each workload pins a separate self-checking ELF for the shared
-`riscv_baremetal.py` runner in [gem5 PR #4016][runner].
-The 19 catalog records comprise nine binaries, nine workloads and one suite.
+The `riscv-rvv-act-suite` version `2.0.0` contains 19 RV64
+ACT4 workloads. Each workload names one self-checking ELF. Nine of these
+binaries were published with suite version `1.0.0`, and ten are new.
+The earlier suite and its binaries remain available. The
+`riscv-rvv-memory-suite` version `1.0.0` contains two scalar-checked
+memory fault regressions. All 21 workloads use the bare-metal runner in
+[gem5 PR #4016][runner].
 
-## Provenance and licenses
+## Provenance
 
-The nine assembly files are unchanged outputs of the [ACT4 generator][act]
-at revision `5cea4c08876c1844c827a878987c8d2f8b8cd305`.
-The build uses that revision's `config/gem5/gem5-rv64-max` model macros,
-linker script, UDB and Sail configuration. ACT4 runs a signature ELF on
-Sail and embeds the reference results in the final self-checking ELF.
-
-Each ELF includes [NOTICE](NOTICE), [Apache-2.0](COPYING.APACHE) and
+The 19 selected assembly files are unchanged outputs of the [ACT4
+generator][act] at revision
+`5cea4c08876c1844c827a878987c8d2f8b8cd305`. The build uses
+that revision's `config/gem5/gem5-rv64-max` configuration and Sail
+RISC-V 0.17.1 for independent expected signatures. The ELFs carry
+[ACT4 notices](NOTICE), [Apache-2.0](COPYING.APACHE), and
 [BSD-3-Clause](COPYING.BSD) in a non-allocated `.license` section.
-The catalog generator follows [gem5-resources PR #94][mmu].
+The two assembly regressions in `regressions/` are BSD-3-Clause and
+check architectural outcomes using scalar instructions.
+
+Four additional generated ACT4 sources are in `known-failures/`.
+Two-field ordered and unordered indexed loads and stores build with
+Sail signatures but fail on gem5 at active element zero. They are
+preserved for the simulator fix and excluded from the published suite.
+The failing ELFs are never represented as passing coverage.
 
 ## Build
 
-Run from the gem5-resources root with LLVM 22 (including `ld.lld`),
-Sail RISC-V 0.17.1 and Python installed. Use a fresh output directory.
+From the gem5-resources root, install LLVM 22 with `ld.lld`,
+Sail RISC-V 0.17.1, and Python, then use a fresh output directory.
 
 ```sh
 git clone -b act4 https://github.com/riscv/riscv-arch-test.git riscv-arch-test
@@ -38,60 +47,42 @@ python3 src/riscv-act4-rvv/build.py \
   --sail /path/to/sail_riscv_sim
 ```
 
-To regenerate the upstream assembly candidates from the pinned testplans,
-run `act4-venv/bin/testgen riscv-arch-test/testplans -o generated-tests
---extensions Zve32x,Zve64x`. The checked-in nine files are the selected
-generated snapshot. `selected-tests.txt` identifies them and the build uses
-those checked-in files as its inputs.
+To regenerate ACT4 candidate assembly, run
+`act4-venv/bin/testgen riscv-arch-test/testplans -o generated-tests
+--extensions Zve32x,Zve64x`. The build uses the checked-in snapshot in
+`tests/`, listed by `selected-tests.txt`. It writes 21 ELFs,
+`SHA256SUMS`, a distribution catalog, and a local catalog to `build/`.
+Check the reference digests from the build directory with
+`shasum -a 256 -c SHA256SUMS`.
 
-The build writes the stripped ELFs to `src/riscv-act4-rvv/build/bin/`.
-From that directory run `shasum -a 256 -c ../../SHA256SUMS` to check the
-reference hashes. The build also writes a proposed distribution catalog
-to `build/resources.json` and a local catalog to `build/local.json`.
+## Running
 
-## Running locally
-
-From the gem5-resources root set
+Set `GEM5_RESOURCE_JSON` to the absolute path of `build/local.json`,
+then use gem5's TestLib suite discovery.
 
 ```sh
-export GEM5_RESOURCE_JSON="$PWD/src/riscv-act4-rvv/build/local.json"
-```
-
-From the gem5 checkout with `build/ALL/gem5.opt` built, select the
-RVV workload UIDs. The local catalog contains only the RVV suite.
-
-```sh
-cd tests
-cache=$(mktemp -d)
+cd gem5/tests
 ./main.py list gem5/riscv-unittests/riscv_baremetal -q --suites |
-    grep '/test_rvv.py:' |
-    while read -r uid
-    do
-        ./main.py run --uid "$uid" --skip-build --bin-path "$cache" || exit 1
-    done
+    grep '/test_rvv.py:'
 ```
 
-Inside gem5, select workloads by extension or instruction family.
+The 19 ACT4 workloads cover six unit-stride segmented, four strided,
+two strided segmented, four indexed, one arithmetic, and two reduction
+instructions. The fault-only-first ACT4 case uses valid memory. The
+gem5 ACT4 profile leaves the fault address macro undefined, so three
+conditional fault injection cases in that generated source are
+omitted. The `segmented-ff` regression checks an element-zero access
+fault, a later suppressed fault, the resulting `vl`, and loaded data.
+The `masked-index-stride` regression checks that masked-off strided
+and indexed accesses to a PMP-protected page do not fault, and that
+the same page faults when accessed.
 
-```python
-from gem5.resources.resource import obtain_resource
-
-suite = obtain_resource("riscv-rvv-act-suite", resource_version="1.0.0")
-for workload in suite.with_input_group("segmented-load"):
-    print(workload.get_id(), workload.get_parameters()["binary"].get_id())
-```
-
-The extension groups are `zve32x` (seven) and `zve64x` (two).
-There are four segmented loads, two segmented stores, two reductions and
-one arithmetic workload. The `fault-only-first` group selects one of
-the four loads. The profile and extensions come from `gem5_isa.json`.
-The runner's defaults match VLEN 256, ELEN 64 and MSU privilege modes.
-
-The selected sources include masking, tail policies and EMUL >= 2 with
-VL below VLMAX. The gem5 ACT4 profile omits the fault address macro,
-so the fault-only-first ELF excludes conditional fault injection cases.
-This subset does not measure full testplan coverage.
+The passing selection is based on execution of each ELF on gem5's
+atomic CPU with VLEN 256 and ELEN 64. It is measured instruction
+behavior in these ELFs, not complete coverage of the ACT4 testplans.
+The protected-page `masked-segment` reproducer is retained in
+`regressions/` and currently fails on gem5 when a fully masked
+segmented store reaches the protected page.
 
 [act]: https://github.com/riscv/riscv-arch-test/tree/5cea4c08876c1844c827a878987c8d2f8b8cd305/generators/testgen
 [runner]: https://github.com/gem5/gem5/pull/4016
-[mmu]: https://github.com/gem5/gem5-resources/pull/94

@@ -141,9 +141,33 @@ def main() -> None:
         binaries.append(destination)
         digest = hashlib.sha256(destination.read_bytes()).hexdigest()
         manifest.append(f"{digest}  {destination.name}")
-    write_catalogs(binaries, output, isa)
+    supplementary = []
+    for source_name in ("masked-index-stride", "segmented-ff"):
+        source = SOURCE_DIR / "regressions" / (source_name + ".S")
+        elf = output / "bin" / ("riscv-rvv-" + source_name + ".elf")
+        subprocess.run(
+            [
+                executable_path(args.clang),
+                "--target=riscv64-unknown-elf",
+                "-march=rv64gcv",
+                "-fuse-ld=lld",
+                "-nostdlib",
+                f"-Wl,-T,{SOURCE_DIR / 'regressions/link.ld'}",
+                "-I", str(SOURCE_DIR / "regressions"),
+                str(source),
+                "-o", str(elf),
+            ],
+            check=True,
+        )
+        supplementary.append(elf)
+        digest = hashlib.sha256(elf.read_bytes()).hexdigest()
+        manifest.append(f"{digest}  {elf.name}")
+    write_catalogs(binaries, output, isa, supplementary)
     (output / "SHA256SUMS").write_text("\n".join(manifest) + "\n")
-    print(f"Built {len(sources)} ACT4 ELFs in {output / 'bin'}")
+    print(
+        f"Built {len(sources)} ACT4 and {len(supplementary)} "
+        f"supplementary ELFs in {output / 'bin'}"
+    )
 
 
 if __name__ == "__main__":
