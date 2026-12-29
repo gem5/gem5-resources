@@ -106,6 +106,9 @@ merge your pull request into the gem5-resources repository.
 
 ## Resource: RISCV Tests
 
+The [RV64 vector instruction tests](src/riscv-act4-rvv/README.md)
+build nine ACT4 binaries for the `riscv-rvv-act-suite` bare-metal workloads.
+
 The RISCV Tests source can be found in the `src/riscv-tests` directory. More
 information about these tests can be found in `src/riscv-tests/README.md`.
 
