@@ -82,7 +82,8 @@ atomic CPU with VLEN 256 and ELEN 64. It is measured instruction
 behavior in these ELFs, not complete coverage of the ACT4 testplans.
 The protected-page `masked-segment` reproducer is retained in
 `regressions/` and currently fails on gem5 when a fully masked
-segmented store reaches the protected page.
+`vlseg2e8.v` takes a load access fault on the protected page. The
+preceding fully masked `vsseg2e8.v` completes.
 
 [act]: https://github.com/riscv/riscv-arch-test/tree/5cea4c08876c1844c827a878987c8d2f8b8cd305/generators/testgen
 [runner]: https://github.com/gem5/gem5/pull/4016
