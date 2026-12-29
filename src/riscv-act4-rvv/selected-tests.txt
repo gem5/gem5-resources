@@ -1,0 +1,9 @@
+rv64i/Zve32x/Zve32x-vadd.vi-00.S
+rv64i/Zve32x/Zve32x-vlseg2e32.v-00.S
+rv64i/Zve32x/Zve32x-vlseg2e8.v-00.S
+rv64i/Zve32x/Zve32x-vlseg2e8ff.v-00.S
+rv64i/Zve32x/Zve32x-vredsum.vs-00.S
+rv64i/Zve32x/Zve32x-vredsum.vs-01.S
+rv64i/Zve32x/Zve32x-vsseg2e8.v-00.S
+rv64i/Zve64x/Zve64x-vlseg2e64.v-00.S
+rv64i/Zve64x/Zve64x-vsseg2e64.v-00.S
