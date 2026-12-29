@@ -36,6 +36,7 @@
 #include <string.h>
 #include <sys/mman.h>
 #include <sys/resource.h>
+#include <sys/socket.h>
 #include <sys/stat.h>
 #include <sys/time.h>
 #include <sys/utsname.h>
@@ -46,10 +47,7 @@
 
 _Static_assert(sizeof(long) == 8, "Requires a 64-bit Linux ABI");
 
-#if defined(__riscv) && !defined(SYS_renameat)
-// The RV64 Linux syscall table reserves 38 even when libc omits its name.
-#define SYS_renameat 38
-#endif
+static int se_mode;
 
 #define CHECK(expr)                                                         \
     do {                                                                    \
@@ -111,7 +109,17 @@ check_remap(void)
     guard[0] = 55;
     EXPECT_ERROR(syscall(SYS_mremap, q, len, grown, 0), ENOMEM);
     CHECK(guard[0] == 55 && q[2 * page - 1] == 33);
-    CHECK(munmap(q, 3 * page) == 0);
+
+    // Move the original two pages to a separate, page-aligned address.
+    unsigned char *dst = mmap(NULL, 2 * page, PROT_READ | PROT_WRITE,
+                              flags, -1, 0);
+    CHECK(dst != MAP_FAILED);
+    CHECK(munmap(dst, 2 * page) == 0);
+    CHECK(mremap(q, len, len, MREMAP_MAYMOVE | MREMAP_FIXED, dst) == dst);
+    CHECK(dst[0] == 11 && dst[page - 1] == 22 && dst[2 * page - 1] == 33);
+    CHECK(guard[0] == 55);
+    CHECK(munmap(dst, 2 * page) == 0);
+    CHECK(munmap(guard, page) == 0);
 }
 
 static long
@@ -123,9 +131,20 @@ cpu_usec(void)
 }
 
 static void
+check_accounting(const struct rusage *r)
+{
+    CHECK(r->ru_utime.tv_sec >= 0 && r->ru_stime.tv_sec >= 0);
+    CHECK(r->ru_utime.tv_usec >= 0 && r->ru_utime.tv_usec < 1000000);
+    CHECK(r->ru_stime.tv_usec >= 0 && r->ru_stime.tv_usec < 1000000);
+    CHECK(r->ru_maxrss >= 0 && r->ru_minflt >= 0 && r->ru_majflt >= 0);
+    CHECK(r->ru_inblock >= 0 && r->ru_oublock >= 0);
+    CHECK(r->ru_nvcsw >= 0 && r->ru_nivcsw >= 0);
+}
+
+static void
 check_usage(void)
 {
-    // SE models only SELF user time. Poison every field before each call.
+    // Poison every field so a missing write cannot look like a valid zero.
     struct rusage usage;
     const struct rusage zero = {0};
     _Static_assert(sizeof(usage) == 18 * sizeof(long), "Linux rusage layout");
@@ -133,19 +152,25 @@ check_usage(void)
     long before = cpu_usec();
     CHECK(syscall(SYS_getrusage, RUSAGE_SELF, &usage) == 0);
     long after = cpu_usec();
-    CHECK(usage.ru_utime.tv_sec >= 0 && usage.ru_utime.tv_usec >= 0);
-    CHECK(usage.ru_utime.tv_usec < 1000000);
-    long used = usage.ru_utime.tv_sec * 1000000 + usage.ru_utime.tv_usec;
-    CHECK(before > 0 && before <= used && used <= after);
-    usage.ru_utime = zero.ru_utime;
-    CHECK(memcmp(&usage, &zero, sizeof(usage)) == 0);
+    check_accounting(&usage);
+    CHECK(before >= 0 && after >= before);
+    if (se_mode) {
+        // SE charges simulated process time to user time alone.
+        long used = usage.ru_utime.tv_sec * 1000000 + usage.ru_utime.tv_usec;
+        CHECK(before > 0 && before <= used && used <= after);
+        usage.ru_utime = zero.ru_utime;
+        CHECK(memcmp(&usage, &zero, sizeof(usage)) == 0);
+    }
 
     memset(&usage, 0xa5, sizeof(usage));
     CHECK(syscall(SYS_getrusage, RUSAGE_CHILDREN, &usage) == 0);
     CHECK(memcmp(&usage, &zero, sizeof(usage)) == 0);
     memset(&usage, 0xa5, sizeof(usage));
     CHECK(syscall(SYS_getrusage, RUSAGE_THREAD, &usage) == 0);
-    CHECK(memcmp(&usage, &zero, sizeof(usage)) == 0);
+    check_accounting(&usage);
+    // gem5 PR #3796 specifies zero accounting for this selector in SE.
+    if (se_mode)
+        CHECK(memcmp(&usage, &zero, sizeof(usage)) == 0);
 
     memset(&usage, 0xa5, sizeof(usage));
     const struct rusage original = usage;
@@ -178,6 +203,8 @@ check_vectors(const char *path)
     many[Limit - 1] = (struct iovec){"!", 1};
     many[Limit] = (struct iovec){"?", 1};
     CHECK(syscall(SYS_writev, fd, many, 0) == 0);
+    EXPECT_ERROR(syscall(SYS_writev, fd, NULL, -1L), EINVAL);
+    EXPECT_ERROR(syscall(SYS_writev, fd, NULL, Limit + 1), EINVAL);
     EXPECT_ERROR(syscall(SYS_writev, fd, many, Limit + 1), EINVAL);
     CHECK(lseek(copy, 0, SEEK_CUR) == 0);
     struct iovec out[] = {{"ab", 2}, {"", 0}, {"cdef", 4}};
@@ -195,6 +222,8 @@ check_vectors(const char *path)
     many[Limit] = (struct iovec){bytes + 7, 1};
     EXPECT_ERROR(syscall(SYS_readv, fd, in, 3), EBADF);
     CHECK(syscall(SYS_readv, copy, many, 0) == 0);
+    EXPECT_ERROR(syscall(SYS_readv, copy, NULL, -1L), EINVAL);
+    EXPECT_ERROR(syscall(SYS_readv, copy, NULL, Limit + 1), EINVAL);
     EXPECT_ERROR(syscall(SYS_readv, copy, many, Limit + 1), EINVAL);
     CHECK(lseek(copy, 0, SEEK_CUR) == 0);
     CHECK(memcmp(bytes, ".......", 8) == 0);
@@ -203,7 +232,38 @@ check_vectors(const char *path)
     CHECK(syscall(SYS_readv, copy, many, Limit) == 1);
     CHECK(memcmp(bytes, "abcdef!", 8) == 0);
     CHECK(lseek(copy, 0, SEEK_CUR) == 7);
+
+    // Cross-check the write against a scalar read. Leave three bytes
+    // for a read ending in the middle of the second nonempty vector.
+    CHECK(lseek(copy, 0, SEEK_SET) == 0);
+    memset(bytes, '.', sizeof(bytes));
+    CHECK(read(copy, bytes, 4) == 4 && memcmp(bytes, "abcd", 4) == 0);
+    memset(bytes, '.', sizeof(bytes));
+    struct iovec partial[] = {
+        {bytes, 1}, {NULL, 0}, {bytes + 1, 4}, {bytes + 5, 3}
+    };
+    CHECK(syscall(SYS_readv, copy, partial, 4) == 3);
+    CHECK(memcmp(bytes, "ef!.....", 8) == 0);
+    CHECK(lseek(copy, 0, SEEK_CUR) == 7);
+    memset(bytes, '#', sizeof(bytes));
+    CHECK(syscall(SYS_readv, copy, partial, 4) == 0);
+    CHECK(memcmp(bytes, "########", 8) == 0);
     CHECK(close(copy) == 0);
+}
+
+static void
+check_stream(int reader, int writer)
+{
+    char data[6] = ".....";
+    struct iovec in[] = {{data, 1}, {data + 1, 4}};
+    CHECK(syscall(SYS_readv, reader, NULL, 0) == 0);
+    CHECK(write(writer, "xyz", 3) == 3);
+    CHECK(syscall(SYS_readv, reader, in, 2) == 3);
+    CHECK(memcmp(data, "xyz..", sizeof(data)) == 0);
+    CHECK(close(writer) == 0);
+    CHECK(syscall(SYS_readv, reader, in, 2) == 0);
+    CHECK(memcmp(data, "xyz..", sizeof(data)) == 0);
+    CHECK(close(reader) == 0);
 }
 
 static void
@@ -220,6 +280,19 @@ check_pipe(void)
     CHECK(memcmp(bytes, "pipe", 4) == 0);
     CHECK(read(fds[0], bytes, sizeof(bytes)) == 0);
     CHECK(close(fds[0]) == 0);
+
+    CHECK(pipe2(fds, 0) == 0);
+    EXPECT_ERROR(syscall(SYS_writev, fds[0], NULL, 0), EBADF);
+    EXPECT_ERROR(syscall(SYS_readv, fds[1], NULL, 0), EBADF);
+    struct iovec empty = {NULL, 0};
+    CHECK(syscall(SYS_readv, fds[0], &empty, 1) == 0);
+    check_stream(fds[0], fds[1]);
+
+#if defined(__x86_64__) || defined(__riscv)
+    // AArch64 SE has no socketpair handler.
+    CHECK(syscall(SYS_socketpair, AF_UNIX, SOCK_STREAM, 0, fds) == 0);
+    check_stream(fds[0], fds[1]);
+#endif
 }
 
 
@@ -293,7 +366,15 @@ check_paths(const char *path)
           memcmp(target, item, (size_t)n) == 0);
     struct stat st;
     CHECK(syscall(SYS_newfstatat, AT_FDCWD, item, &st, 0) == 0);
+#ifdef SYS_renameat
     CHECK(syscall(SYS_renameat, dfd, "item", dfd, "moved") == 0);
+#else
+    // RV64 Linux uses renameat2. SE exposes the legacy entry instead.
+    if (se_mode)
+        CHECK(syscall(38, dfd, "item", dfd, "moved") == 0);
+    else
+        CHECK(syscall(SYS_renameat2, dfd, "item", dfd, "moved", 0) == 0);
+#endif
     EXPECT_ERROR(syscall(SYS_openat, dfd, "item", O_RDONLY, 0), ENOENT);
     fd = syscall(SYS_openat, dfd, "moved", O_RDONLY, 0);
     CHECK(fd >= 0);
@@ -313,14 +394,29 @@ check_identity_and_time(void)
     struct utsname name;
     CHECK(syscall(SYS_uname, &name) == 0);
     CHECK(strcmp(name.sysname, "Linux") == 0);
-    CHECK(name.machine[0] != 0);
+#if defined(__aarch64__)
+    CHECK(strcmp(name.machine, "aarch64") == 0);
+#elif defined(__x86_64__)
+    CHECK(strcmp(name.machine, "x86_64") == 0);
+#elif defined(__riscv)
+    CHECK(strcmp(name.machine, "riscv64") == 0);
+#endif
     CHECK(syscall(SYS_getuid) >= 0);
     CHECK(syscall(SYS_geteuid) >= 0);
     CHECK(syscall(SYS_getgid) >= 0);
     CHECK(syscall(SYS_getegid) >= 0);
     CHECK(syscall(SYS_getppid) >= 0);
+    if (se_mode) {
+        // The launcher supplies distinct IDs to catch swapped fields.
+        CHECK(syscall(SYS_getuid) == 1011);
+        CHECK(syscall(SYS_geteuid) == 1012);
+        CHECK(syscall(SYS_getgid) == 1021);
+        CHECK(syscall(SYS_getegid) == 1022);
+        CHECK(syscall(SYS_getppid) == 42);
+    }
 
     char cwd[4096] = {0};
+    EXPECT_ERROR(syscall(SYS_getcwd, cwd, 1), ERANGE);
     long n = syscall(SYS_getcwd, cwd, sizeof(cwd));
     CHECK(n > 1 && (size_t)n <= sizeof(cwd) && cwd[0] == '/' &&
           cwd[n - 1] == 0);
@@ -330,6 +426,7 @@ check_identity_and_time(void)
     CHECK(n > 0 && (size_t)n < sizeof(exe) && exe[0] == '/');
 
     struct timespec mono, real;
+    EXPECT_ERROR(syscall(SYS_clock_gettime, 0x7fffffff, &mono), EINVAL);
     CHECK(syscall(SYS_clock_gettime, CLOCK_MONOTONIC, &mono) == 0);
     CHECK(syscall(SYS_clock_gettime, CLOCK_REALTIME, &real) == 0);
     CHECK(mono.tv_sec >= 0 && mono.tv_nsec >= 0 &&
@@ -340,6 +437,14 @@ check_identity_and_time(void)
     CHECK(syscall(SYS_gettimeofday, &now, NULL) == 0);
     CHECK(now.tv_sec > 0 && now.tv_usec >= 0 &&
           now.tv_usec < 1000000);
+    struct timespec later;
+    CHECK(syscall(SYS_clock_gettime, CLOCK_MONOTONIC, &later) == 0);
+    CHECK(later.tv_sec > mono.tv_sec ||
+          (later.tv_sec == mono.tv_sec && later.tv_nsec >= mono.tv_nsec));
+    CHECK(syscall(SYS_clock_gettime, CLOCK_REALTIME, &later) == 0);
+    long wall_us = now.tv_sec * 1000000 + now.tv_usec;
+    CHECK(real.tv_sec * 1000000 + real.tv_nsec / 1000 <= wall_us);
+    CHECK(wall_us <= later.tv_sec * 1000000 + later.tv_nsec / 1000);
     CHECK(syscall(SYS_brk, 0) > 0);
 }
 static void
@@ -364,7 +469,8 @@ check_process(void)
 int
 main(int argc, char **argv)
 {
-    CHECK(argc == 2);
+    CHECK(argc == 2 || (argc == 3 && strcmp(argv[2], "--se") == 0));
+    se_mode = argc == 3;
     check_remap();
     check_usage();
     check_vectors(argv[1]);
